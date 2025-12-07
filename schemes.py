@@ -3017,7 +3017,7 @@ def check_symmetric(a, rtol=1e-05, atol=1e-08):
     return np.allclose(a, a.T, rtol=rtol, atol=atol)
 
 
-def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22', RK='UJ31e32', blend='off', clim=1.6, HRES=None, AdImEx=None, output_substages=False, iterFCT=False, FCT=False, FCT_HW=False, ymin=None, ymax=None, posdefFCT=False): # !!! add option for non uconstant in TIME to be recalculated every time step
+def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22', RK='UJ31e32', blend='off', clim=1.6, HRES=None, AdImEx=None, output_substages=False, iterFCT=False, FCT=False, FCT_HW=False, ymin=None, ymax=None, posdefFCT=False, advective=False): # !!! add option for non uconstant in TIME to be recalculated every time step
     """This scheme implements the timestepping from the double butcher tableau defined with RK, combined with various (default: the fourth order centred) spatial discretisations. Assumes u>0 constant. SD: spatial discretisation, default is centered fourth order, i.e. fourth22
     
     21-04-2025: uf is probably just the first value of the velocity field if it changes in time. If the velocity changes in time, we need to recalculate the u, c and beta every time step. If the velocity is constant in space and time or only varies in space, we can use uf throughout the time stepping, without need to reculculate it every time step and for intermediate stages within a RK time step.
@@ -3045,20 +3045,33 @@ def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22'
     AIm = np.concatenate((AIm,bIm), axis=0)
     AEx = np.concatenate((AEx, np.zeros((nstages+1,1))), axis=1)
     AIm = np.concatenate((AIm, np.zeros((nstages+1,1))), axis=1)
-    flx_k, fEx, fIm, flx_contribution_from_stage_k = np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx))
+    flx_k, fEx_c, fIm_c, fEx_f, fIm_f, flx_contribution_from_stage_k = np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx)), np.zeros((nstages+1, nx))
 
-    beta, cf = np.zeros((nt,nx)), np.zeros((nt,nx))
+    beta, cf, cc, betac = np.zeros((nt,nx)), np.zeros((nt,nx)), np.zeros((nt,nx)), np.zeros((nt,nx))
     #if u_setting.startswith('varying_time'): 
     if SD == 'fifth302' and RK == 'UJ31e32': # AdHImEx scheme
         for it in range(nt): # recalculate each unique beta for each time step (inefficient coding for uf=constant in space or time)
             cf[it] = uf[it]*dt/dxc # [i] at i-1/2
             beta[it] = implicitness_AdHImEx(cf[it])
+            cc[it] = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
+            betac[it] = implicitness_AdHImEx(cc[it]) 
+            #plt.plot(cf[it], label='Courant face')
+            #plt.plot(beta[it], label='implicitness face')
+            #plt.plot(cc[it], label='Courant center')
+            #plt.plot(betac[it], label='implicitness center')
+            #plt.legend()
+            #plt.show()
     else:
         cc_out = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
         cc_in = 0.5*(np.abs(uf[it]) + uf[it] + np.abs(np.roll(uf[it],-1)) - np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *inward* pointing velocities
         betac_out = np.maximum(0., 1.-1./cc_out)
         betac_in = np.maximum(0., 1.-1./cc_in)
         beta[it] = np.maximum(np.maximum(betac_out, np.roll(betac_out,1)), np.maximum(betac_in, np.roll(betac_in, 1))) # [i] at i-1/2
+
+    #plt.plot(xf, beta[0], label='beta at first time step')
+    #plt.plot(xf, betac[0], label='betac at first time step') # actually at cell centers
+    #plt.legend()    
+    #plt.show()
     #else: # calculate beta once and copy in for all time steps
     #    cf = uf*dt/dxc # [i] at i-1/2
     #    cc_out = 0.5*(np.abs(uf) - uf + np.abs(np.roll(uf,-1)) + np.roll(uf,-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
@@ -3097,7 +3110,14 @@ def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22'
         for ik in range(nstages+1):
             # Calculate the field at stage k
             M = matrix(nx, dt, dxc, beta[it]*uf[it], AIm[ik,ik]) # [i] at i
-            rhs_k = field[it] + dt*np.dot(AEx[ik,:ik], fEx[:ik,:]) + dt*np.dot(AIm[ik,:ik], fIm[:ik,:]) # [i] at i
+
+            if advective and (ik == 1 or ik == 2):
+                #rhs_k = field[it] + dt*(np.dot(np.rollaxis(fEx_c[:ik,:],0,3), AEx[ik,:ik]) + np.dot(np.rollaxis(fIm_c[:ik,:],0,3), AIm[ik,:ik])) # at [i,j]
+                rhs_k = field[it] + dt*np.dot(AEx[ik,:ik], fEx_c[:ik,:]) + dt*np.dot(AIm[ik,:ik], fIm_c[:ik,:]) # [i] at i
+            else: 
+                #rhs_k = fields.tracer[it] + config.dt*(np.dot(np.rollaxis(fEx_f[:ik,:],0,3), AEx[ik,:ik]) + np.dot(np.rollaxis(fIm_f[:ik,:],0,3), AIm[ik,:ik])) # at [i,j]
+                rhs_k = field[it] + dt*np.dot(AEx[ik,:ik], fEx_f[:ik,:]) + dt*np.dot(AIm[ik,:ik], fIm_f[:ik,:]) # [i] at i
+            #rhs_k = field[it] + dt*np.dot(AEx[ik,:ik], fEx[:ik,:]) + dt*np.dot(AIm[ik,:ik], fIm[:ik,:]) # [i] at i
             #if ik == 4: # I don't think the non-proper-convergence problem is in the positive-definiteness. Rather in some coding problem with perhaps overwriting field[it] and field_k inside the GCRK code accidentally... 
             #    Msym = (M + M.T)/2.
             #    print('Msym is symmetric:', check_symmetric(Msym))
@@ -3119,8 +3139,18 @@ def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22'
                 logging.info('')
             # Calculate the flux based on the field at stage k
             flx_k[ik,:] = uf[it]*fluxfn(field_k) # [i] at i-1/2
-            fEx[ik,:] = -ddx((1 - beta[it])*flx_k[ik,:], np.roll((1 - beta[it])*flx_k[ik,:],-1), dxc)
-            fIm[ik,:] = -ddx(beta[it]*flx_k[ik,:], np.roll(beta[it]*flx_k[ik,:],-1), dxc)   
+            fEx_f[ik,:] = -ddx((1 - beta[it])*flx_k[ik,:], np.roll((1 - beta[it])*flx_k[ik,:],-1), dxc)
+            fIm_f[ik,:] = -ddx(beta[it]*flx_k[ik,:], np.roll(beta[it]*flx_k[ik,:],-1), dxc)             
+            fEx_c[ik,:] = -(1 - betac[it])*ddx(flx_k[ik,:], np.roll(flx_k[ik,:],-1), dxc)
+            fIm_c[ik,:] = -betac[it]*ddx(flx_k[ik,:], np.roll(flx_k[ik,:],-1), dxc)   
+
+            #fEx_adv = -(1. - betac[it])*ddx(flx_k[ik,:], np.roll(flx_k[ik,:],-1), dxc)
+            #fIm_adv = -betac[it]*ddx(flx_k[ik,:], np.roll(flx_k[ik,:],-1), dxc)
+
+            #plt.plot(fEx[ik,:], label='fEx stage ' + str(ik))
+            #plt.plot(fEx_adv, '--', label='fEx adv stage ' + str(ik))
+            #plt.legend()
+            #plt.show()
             #print('stage', ik, 'rhs_k', rhs_k)
             #print('stage', ik, 'field_k', field_k)
             #print('stage', ik, 'fEx', fEx[ik,:])

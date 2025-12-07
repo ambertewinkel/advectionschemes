@@ -7,6 +7,20 @@
 import numpy as np
 import logging
 
+def constant(x, xmax, u=0., t=0., val=0.5):
+    """This function returns an array from input array x advected by velocity u for a time t.
+    The initial condition has constant value val.
+    --- Input ---
+    x   : 1D array of floats, points to calculate the result of the function for
+    xmax: float, domain size
+    u   : float or 1D array of floats, velocity
+    t   : float, total time
+    val : float, constant value of the function
+    --- Output ---
+    psi : 1D array of floats, result from function at the points defined in x
+    """
+    psi = np.full(len(x), val)
+    return psi
 
 def sine(x, xmax, u=0., t=0., shifty=0.5, ampl=0.5, shiftx=0.):
     """This function returns an array from input array x advected by velocity u for a time t.
@@ -445,9 +459,9 @@ def velocity_varying_time_space_swift_2Dnondiv(nt, dt, x):
     u0   : set for AdImEx time stepping
     """
     u_x = np.zeros((nt, len(x)))
-    xmax = 1000.#1. # adjusted from paper (L_x in paper)
+    xmax = 1.#1000.#1. # adjusted from paper (L_x in paper)
     ymax = xmax # adjusted from paper (L_y in paper)
-    u0 = 10. #ms-1 #1.#0.1 #1.#0. # set for AdImEx time stepping? NO !!! # to be adjusted from paper?
+    u0 = 10. #10./1000.*xmax #ms-1 #1.#0.1 #1.#0. # set for AdImEx time stepping? NO !!! # to be adjusted from paper?
     T = 100. # s# period # adjusted from paper # assume dt=0.01 with this? need to check time step in paper
     for it in range(nt):
         t = (it+0.5)*dt # +0.5 for velocity at the half level in time for second-order accuracy
