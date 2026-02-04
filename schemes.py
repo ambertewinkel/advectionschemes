@@ -3061,13 +3061,47 @@ def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22'
             #plt.plot(betac[it], label='implicitness center')
             #plt.legend()
             #plt.show()
-    else:
-        cc_out = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
-        cc_in = 0.5*(np.abs(uf[it]) + uf[it] + np.abs(np.roll(uf[it],-1)) - np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *inward* pointing velocities
-        betac_out = np.maximum(0., 1.-1./cc_out)
-        betac_in = np.maximum(0., 1.-1./cc_in)
-        beta[it] = np.maximum(np.maximum(betac_out, np.roll(betac_out,1)), np.maximum(betac_in, np.roll(betac_in, 1))) # [i] at i-1/2
+    else: # currently set specifically for AdImEx upwind (RK aiUpwind and SD BS)
+        for it in range(nt): # recalculate each unique beta for each time step (inefficient coding for uf=constant in space or time)
+            cc_out = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
+            cc_in = 0.5*(np.abs(uf[it]) + uf[it] + np.abs(np.roll(uf[it],-1)) - np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *inward* pointing velocities
+            cc_ipo = cc_in + cc_out
+            betac_out = np.maximum(0., 1.-1./cc_out)
+            betac_in = np.maximum(0., 1.-1./cc_in)
+            betac_ipo = np.maximum(0., 1.-1./(cc_in + cc_out))
+            betac_2ipo = np.maximum(np.maximum(0., 1.-1./(2.*cc_in)), 1.-1./(2.*cc_out))
+            betacmaxio = np.maximum(betac_out, betac_in)
+            betacmaxio2 = np.maximum(2.*betac_out, 2.*betac_in)
+            check_smallerthanbetac = (cc_out - cc_in)/cc_out
+            betac = betac_2ipo #np.maximum(betac_out, 0.12) #betac_ipo #betac_out #np.maximum(betac_out, 0.12) #betac_ipo #betac_out #betac_ipo # [i] at i
+            #######betac = #np.where((betac > betac_out), np.maximum(betac, np.roll(betac,1)), betac) 
+            beta[it] = np.maximum(betac, np.roll(betac,1)) # [i] at i-1/2
 
+    #check_biggerthan0 = 1. + betac*cc_out - (1. - betac)*cc_out*cc_out + (1.-betac)*cc_out*cc_in
+    #plt.plot(check_biggerthan0, label='check_biggerthan0 at first time step')
+    #plt.show()
+    #exit()
+    
+    #check_smallerthanbetac = (cc_out - cc_in)/cc_out
+    #plt.plot(check_smallerthanbetac, label='check_smallerthanbetac at first time step')
+    #plt.plot(betac, label='betac at first time step') # actually at cell centers
+    
+    #lhs = (1. - (1. - betac_out)*cc_out + (1. - betac_in)*cc_in)/(1. + betac_out*cc_out - betac_in*cc_in)
+    ##lhs = (1. - (1. - np.roll(betac,-1))*cc_out + (1. - betac)*cc_in)/(1. + ##np.roll(betac,-1)*cc_out - betac*cc_in)
+    ##rhs = 1./(1. + cc_out - cc_in)
+    ##plt.plot(lhs, label='lhs at first time step')
+    ##plt.plot(rhs, label='rhs at first time step')    
+    ##plt.legend()
+    ##plt.show()
+    ##exit()
+
+    ###plt.plot(np.roll(betac,-1)*cc_out - betac*cc_in, label='another lhs')
+    ###plt.plot(cc_out - cc_in, label='another rhs')
+    ###plt.legend()
+    ###plt.show()
+    #exit()
+
+    
     #plt.plot(xf, beta[0], label='beta at first time step')
     #plt.plot(xf, betac[0], label='betac at first time step') # actually at cell centers
     #plt.legend()    

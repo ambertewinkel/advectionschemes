@@ -43,7 +43,7 @@ def sine(x, xmax, u=0., t=0., shifty=0.5, ampl=0.5, shiftx=0.):
     return psi
 
 
-def sine_yshift(x, xmax, u=0., t=0., shifty=10.0, ampl=0.5, shiftx=0.):
+def sine_yshift(x, xmax, u=0., t=0., shifty=10.0, ampl=0.5, shiftx=0.):#0.1):#2):#625):
     """This function returns an array from input array x advected by velocity u for a time t.
     The initial condition has values from the function y = shifty + ampl*sin(2pi(x-shiftx)/xmax).
     --- Input ---
@@ -422,6 +422,13 @@ def velocity_varying_space8(x, l=2.*np.pi):
     """This function returns a velocity field that is varying in space. This gives a Courant number always lower than 1 for dt=0.01 and dx=0.025"""
     u = 6.75 + 5.75*np.sin(2*np.pi*(x+0.25))
     
+    return u
+
+
+def velocity_varying_space9(x, l=2.*np.pi):
+    """This function returns a velocity field that is varying in space. This gives a Courant number always lower than 1 for dt=0.01 and dx=0.025"""
+    u = 20. + 19.*(np.sin(2*np.pi*(x+0.25)))#5.5 + 4.5*(np.sin(2*np.pi*(x+0.25)))
+
     return u
 
 
