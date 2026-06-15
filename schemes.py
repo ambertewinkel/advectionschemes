@@ -3073,9 +3073,33 @@ def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22'
             betacmaxio = np.maximum(betac_out, betac_in)
             betacmaxio2 = np.maximum(2.*betac_out, 2.*betac_in)
             check_smallerthanbetac = (cc_out - cc_in)/cc_out
-            betac = betac_2ipo #np.maximum(betac_out, 0.12) #betac_ipo #betac_out #np.maximum(betac_out, 0.12) #betac_ipo #betac_out #betac_ipo # [i] at i
+            ##betac = betac_2ipo #np.maximum(betac_out, 0.12) #betac_ipo #betac_out #np.maximum(betac_out, 0.12) #betac_ipo #betac_out #betac_ipo # [i] at i
+            u_ni = (uf[it] + np.roll(uf[it],-1))*0.5 # time avg vel, [i,n] at i, n+1/2
+            v_ni = (uf[it] + uf[it-1])*0.5 # space avg vel, [i,n] at i-1/2, n
+            #v_np1i = (uf[it+1] + uf[it])*0.5 # space avg vel, [i,n] at i-1/2, n
+            betafp1 = np.where(u_ni >= v_ni, np.maximum(0., 1. - 1./(dt/dxc*u_ni)), np.maximum(0., 1. - (1. - dt/dxc*(v_ni - u_ni))/(dt/dxc*u_ni))) # at i+1/2
+            #betafp1 = np.maximum(0., 1. - 1./(dt/dxc*u_ni)) # at i+1/2
             #######betac = #np.where((betac > betac_out), np.maximum(betac, np.roll(betac,1)), betac) 
-            beta[it] = np.maximum(betac, np.roll(betac,1)) # [i] at i-1/2
+            #beta[it] = np.maximum(betac, np.roll(betac,1)) # [i] at i-1/2
+            beta[it] = np.roll(betafp1, 1) # [i] at i-1/2
+            #beta[it] = betac_out#np.roll(betafp1, 1) # [i] at i-1/2
+            plt.plot(beta[it], label='beta')
+            plt.legend()
+            plt.show()
+            plt.plot(1 + dt/dxc*u_ni*(betafp1 - np.roll(betafp1,1)), label='denominator')
+            plt.legend()
+            plt.show()
+            plt.plot(u_ni, label='u_ni')
+            plt.plot(v_ni, label='v_ni')
+            #plt.plot(v_np1i, label='v_np1i')
+            plt.legend()
+            plt.show()
+            plt.plot(np.maximum(0., 1. - 1./(dt/dxc*u_ni)), label='if u_ni >= v_ni')
+            plt.plot(np.maximum(0., 1. - (1. - dt/dxc*(v_ni - u_ni))/(dt/dxc*u_ni)), label='if u_ni < v_ni')
+            plt.plot(np.maximum(0., 1. - (1. - dt/dxc*(v_ni - u_ni))/(dt/dxc*u_ni)), label='if u_ni < v_ni')
+            #plt.plot(v_np1i, label='v at n+1')
+            plt.legend()
+            plt.show()
 
     #check_biggerthan0 = 1. + betac*cc_out - (1. - betac)*cc_out*cc_out + (1.-betac)*cc_out*cc_in
     #plt.plot(check_biggerthan0, label='check_biggerthan0 at first time step')

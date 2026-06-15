@@ -70,7 +70,7 @@ def main():
     ymin, ymax = 8., 13. #0., 20. #8., 13.#1.,100.#20. #10.#-0.2, 1.5#200.#2. #8., 13.        # field min and max for plotting purposes (animation)
     nx = 40#400#128#40                     # number of points in space
     xmax = 1.#1000. #m #1.                   # physical domain parameters
-    nt = 1#1 #00 #32#16#2#32#100#10000#500#100 #50#100                      # number of time steps # needs to be 1 when output_substages is True for ImExRK scheme
+    nt = 1#1#1 #00 #32#16#2#32#100#10000#500#100 #50#100                      # number of time steps # needs to be 1 when output_substages is True for ImExRK scheme
     dt = 0.01#0.001#2.#0.2 #s #0.2#0.01                   # time step
     coords = 'uniform'          # 'uniform' or 'stretching' # note: stretching won't work with a varying velocity field
     schemenames = [case["scheme"] for case in cases]
