@@ -44,8 +44,9 @@ def main():
     # Input cases
     cases = [\
         #{'scheme': 'aiUpwind'},
+        {'scheme': 'ImExRK', 'RK':'aiUpwind', 'SD':'BS', 'blend':'sm', 'output_substages':False, 'advective':False},
         {'scheme': 'ImExRK', 'RK':'UJ31e32', 'SD':'fifth302', 'blend':'sm', 'output_substages':True, 'advective':False},
-        {'scheme': 'ImExRK', 'RK':'UJ31e32', 'SD':'fifth302', 'blend':'sm', 'output_substages':True, 'advective':True},
+        #{'scheme': 'ImExRK', 'RK':'UJ31e32', 'SD':'fifth302', 'blend':'sm', 'output_substages':True, 'advective':True},
         ##{'scheme': 'ImExRK', 'RK':'UJ31e32', 'SD':'fifth302', 'blend':'sm', 'iterFCT':True, 'nIter':1},#, 'output_substages':True},
         ##{'scheme': 'ImExRK', 'RK':'UJ31e32', 'SD':'fifth302', 'blend':'sm', 'iterFCT':False, 'nIter':1, 'ymin':0., 'ymax':10000., 'posdefFCT':True},#, 'output_substages':True},
         #{'scheme': 'ImExRK', 'RK':'UJ31e32', 'SD':'fifth302', 'blend':'sm', 'iterFCT':True, 'nIter':1},#, 'output_substages':True},
@@ -55,8 +56,9 @@ def main():
     
     plot_args = [\
         #{'label':'aiUpwind', 'color':'red', 'marker':'x', 'linestyle':'-'},
+        {'label':'ImExRK aiUpwind', 'color':'orange', 'marker':'x', 'linestyle':'-'},
         {'label':'AdHImEx', 'color':'darkgreen', 'marker':'x', 'linestyle':'-'},
-        {'label':'AdHImEx adv', 'color':'blue', 'marker':'x', 'linestyle':'-'},
+        #{'label':'AdHImEx adv', 'color':'blue', 'marker':'x', 'linestyle':'-'},
         ##{'label':'AdImEx Strang FCT', 'color':'blue', 'marker':'x', 'linestyle':'-'},
         ##{'label':'AdImEx Strang FCT PD', 'color':'purple', 'marker':'x', 'linestyle':'-'},
         #{'label':'AdImEx Strang FCT', 'color':'purple', 'marker':'x', 'linestyle':'-'},
@@ -65,15 +67,15 @@ def main():
         ]
 
     # Initial conditions
-    ymin, ymax = 1.,100.#20. #10.#-0.2, 1.5#200.#2. #8., 13.        # field min and max for plotting purposes (animation)
-    nx = 40#400#128#40                     # number of points in space
-    xmax = 1.#1000. #m #1.                   # physical domain parameters
-    nt = 1 #00 #32#16#2#32#100#10000#500#100 #50#100                      # number of time steps # needs to be 1 when output_substages is True for ImExRK scheme
-    dt = 0.01#0.001#2.#0.2 #s #0.2#0.01                   # time step
+    ymin, ymax = -0.2, 3.#8., 13.#1.,100.#20. #10.#-0.2, 1.5#200.#2. #8., 13.        # field min and max for plotting purposes (animation)
+    nx = 64#40#400#128#40                     # number of points in space
+    xmax = 1000.#1.#1000. #m #1.                   # physical domain parameters
+    nt = 1 #10 #50 #100 #00 #32#16#2#32#100#10000#500#100 #50#100                      # number of time steps # needs to be 1 when output_substages is True for ImExRK scheme
+    dt = 2. #0.01#0.001#2.#0.2 #s #0.2#0.01                   # time step
     coords = 'uniform'          # 'uniform' or 'stretching' # note: stretching won't work with a varying velocity field
     schemenames = [case["scheme"] for case in cases]
-    analytic = an.sine_xyshiftampl4 #constant #cosine_bell_x#an.combi#sine_xyshiftampl4#an.combi#double_square   # initial condition, options: sine, cosbell, tophat, or combi, halfwave, revhalfwave, and more for varying velocity field
-    u_setting = 'varying_space7'#'varying_time_space_swift_2Dnondiv'#'varying_space7'#'constant'#'varying_space7'#'constant'#'varying_time_space_swift_2Dnondiv'#_sin6'# 'constant' or various 'varying_space..' options
+    analytic = an.sine_swift #sine_yshift #constant #cosine_bell_x#an.combi#sine_xyshiftampl4#an.combi#double_square   # initial condition, options: sine, cosbell, tophat, or combi, halfwave, revhalfwave, and more for varying velocity field
+    u_setting = 'varying_time_space_swift_2Dnondiv'#'varying_space3'#'varying_time_space_swift_2Dnondiv'#'varying_space7'#'constant'#'varying_space7'#'constant'#'varying_time_space_swift_2Dnondiv'#_sin6'# 'constant' or various 'varying_space..' options
     #time1rev = False            # This boolean is set by hand - determines whether, for a varying velocity field in space and time, the u ~ cos(wt) has gone through a full revolution in time (and space?). It determines whether the analytic solution is plotted for a certain number of time steps or not. # Note: This is currently (21-04-2025) only applied to the .pdf final field output, not to the animation .gif file.
     if u_setting == 'constant':
         uconstant = 6.25# 3.125 #1.#3.125#6.25#3.125#250.#50.#1.        # constant velocity # should only apply when u_setting == 'constant' # is used in the analytic function and for the title in the final.pdf plot for the constant velocity field

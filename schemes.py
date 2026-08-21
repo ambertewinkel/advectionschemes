@@ -3050,7 +3050,9 @@ def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22'
     beta, cf, cc, betac = np.zeros((nt,nx)), np.zeros((nt,nx)), np.zeros((nt,nx)), np.zeros((nt,nx))
     #if u_setting.startswith('varying_time'): 
     if SD == 'fifth302' and RK == 'UJ31e32': # AdHImEx scheme
+        print('we get here for', RK, SD)
         for it in range(nt): # recalculate each unique beta for each time step (inefficient coding for uf=constant in space or time)
+            #print('now we get here for', RK, SD)
             cf[it] = uf[it]*dt/dxc # [i] at i-1/2
             beta[it] = implicitness_AdHImEx(cf[it])
             cc[it] = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
@@ -3061,12 +3063,24 @@ def ImExRK(init, nt, dt, uf, dxc, u_setting, MULES=False, nIter=1, SD='fourth22'
             #plt.plot(betac[it], label='implicitness center')
             #plt.legend()
             #plt.show()
+            beta[it] = np.maximum(betac[it], np.roll(betac[it],1)) # [i] at i-1/2
     else:
-        cc_out = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
-        cc_in = 0.5*(np.abs(uf[it]) + uf[it] + np.abs(np.roll(uf[it],-1)) - np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *inward* pointing velocities
-        betac_out = np.maximum(0., 1.-1./cc_out)
-        betac_in = np.maximum(0., 1.-1./cc_in)
-        beta[it] = np.maximum(np.maximum(betac_out, np.roll(betac_out,1)), np.maximum(betac_in, np.roll(betac_in, 1))) # [i] at i-1/2
+        for it in range(nt): # recalculate each unique beta for each time step (inefficient coding for uf=constant in space or time)
+            coutbool = False
+            if coutbool:
+                cc_out = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
+                #cc_in = 0.5*(np.abs(uf[it]) + uf[it] + np.abs(np.roll(uf[it],-1)) - np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *inward* pointing velocities
+                betac_out = np.maximum(0., 1.-1./cc_out)
+                #betac_in = np.maximum(0., 1.-1./cc_in)
+                beta[it] = np.maximum(betac_out, np.roll(betac_out,1)) #np.maximum(np.maximum(betac_out, np.roll(betac_out,1)), np.maximum(betac_in, np.roll(betac_in, 1))) # [i] at i-1/2
+            else:
+                cc_out = 0.5*(np.abs(uf[it]) - uf[it] + np.abs(np.roll(uf[it],-1)) + np.roll(uf[it],-1))*dt/dxc # [i] at i, Courant defined at cell centers based on the *outward* pointing velocities
+                #print('cc_out:', cc_out)
+                cc[it] = 0.5*(np.abs(uf[it]) + np.abs(np.roll(uf[it],-1)))*dt/dxc # [i] at i
+                #print('cc:', cc[it])
+                beta[it] = np.maximum(0., 1.-1./(2.*cc[it]))
+                beta[it] = np.ones(nx)
+    #exit()
 
     #plt.plot(xf, beta[0], label='beta at first time step')
     #plt.plot(xf, betac[0], label='betac at first time step') # actually at cell centers
